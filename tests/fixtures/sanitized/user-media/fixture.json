@@ -1,0 +1,241 @@
+{
+  "data": {
+    "user": {
+      "result": {
+        "timeline": {
+          "timeline": {
+            "instructions": [
+              {
+                "type": "TimelineAddEntries",
+                "entries": [
+                  {
+                    "entryId": "profile-grid-0",
+                    "content": {
+                      "__typename": "TimelineTimelineModule",
+                      "entryType": "TimelineTimelineModule",
+                      "displayType": "VerticalGrid",
+                      "items": [
+                        {
+                          "entryId": "profile-grid-0-tweet-9900000000000040001",
+                          "item": {
+                            "itemContent": {
+                              "__typename": "TimelineTweet",
+                              "itemType": "TimelineTweet",
+                              "tweetDisplayType": "Tweet",
+                              "tweet_results": {
+                                "result": {
+                                  "__typename": "Tweet",
+                                  "rest_id": "9900000000000040001",
+                                  "core": {
+                                    "user_results": {
+                                      "result": {
+                                        "__typename": "User",
+                                        "rest_id": "990000000001",
+                                        "is_blue_verified": true,
+                                        "core": { "name": "Synthetic Alpha", "screen_name": "synthetic_user_alpha" },
+                                        "legacy": { "followers_count": 1200 },
+                                        "verification": { "verified": false }
+                                      }
+                                    }
+                                  },
+                                  "legacy": {
+                                    "id_str": "9900000000000040001",
+                                    "user_id_str": "990000000001",
+                                    "conversation_id_str": "9900000000000040001",
+                                    "created_at": "Mon Jan 05 12:00:00 +0000 2026",
+                                    "full_text": "Synthetic post with two photos.",
+                                    "lang": "en",
+                                    "favorite_count": 20,
+                                    "retweet_count": 2,
+                                    "reply_count": 1,
+                                    "bookmark_count": 3,
+                                    "quote_count": 0,
+                                    "is_quote_status": false,
+                                    "entities": { "hashtags": [], "urls": [], "user_mentions": [] },
+                                    "extended_entities": {
+                                      "media": [
+                                        {
+                                          "type": "photo",
+                                          "media_url_https": "https://pbs.twimg.com/synthetic/grid-photo-one.jpg",
+                                          "original_info": { "width": 1200, "height": 800 }
+                                        },
+                                        {
+                                          "type": "photo",
+                                          "media_url_https": "https://pbs.twimg.com/synthetic/grid-photo-two.jpg",
+                                          "ext_alt_text": "Second synthetic photo",
+                                          "original_info": { "width": 1200, "height": 800 }
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "views": { "count": "700", "state": "EnabledWithCount" }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "entryId": "cursor-bottom-4",
+                    "content": {
+                      "__typename": "TimelineTimelineCursor",
+                      "entryType": "TimelineTimelineCursor",
+                      "cursorType": "Bottom",
+                      "value": "SYNTHETIC_CURSOR_BOTTOM"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "TimelineAddToModule",
+                "moduleEntryId": "profile-grid-0",
+                "moduleItems": [
+                  {
+                    "entryId": "profile-grid-0-tweet-9900000000000040002",
+                    "item": {
+                      "itemContent": {
+                        "__typename": "TimelineTweet",
+                        "itemType": "TimelineTweet",
+                        "tweetDisplayType": "Tweet",
+                        "tweet_results": {
+                          "result": {
+                            "__typename": "Tweet",
+                            "rest_id": "9900000000000040002",
+                            "core": {
+                              "user_results": {
+                                "result": {
+                                  "__typename": "User",
+                                  "rest_id": "990000000001",
+                                  "is_blue_verified": true,
+                                  "core": { "name": "Synthetic Alpha", "screen_name": "synthetic_user_alpha" },
+                                  "legacy": { "followers_count": 1200 },
+                                  "verification": { "verified": false }
+                                }
+                              }
+                            },
+                            "legacy": {
+                              "id_str": "9900000000000040002",
+                              "user_id_str": "990000000001",
+                              "conversation_id_str": "9900000000000040002",
+                              "created_at": "Mon Jan 05 12:10:00 +0000 2026",
+                              "full_text": "Synthetic post with a video.",
+                              "lang": "en",
+                              "favorite_count": 31,
+                              "retweet_count": 4,
+                              "reply_count": 2,
+                              "bookmark_count": 5,
+                              "quote_count": 1,
+                              "is_quote_status": false,
+                              "entities": { "hashtags": [], "urls": [], "user_mentions": [] },
+                              "extended_entities": {
+                                "media": [
+                                  {
+                                    "type": "video",
+                                    "media_url_https": "https://pbs.twimg.com/synthetic/video-poster.jpg",
+                                    "video_info": {
+                                      "duration_millis": 12500,
+                                      "variants": [
+                                        {
+                                          "content_type": "application/x-mpegURL",
+                                          "url": "https://video.twimg.com/synthetic/playlist.m3u8"
+                                        },
+                                        {
+                                          "content_type": "video/mp4",
+                                          "bitrate": 256000,
+                                          "url": "https://video.twimg.com/synthetic/video-low.mp4"
+                                        },
+                                        {
+                                          "content_type": "video/mp4",
+                                          "bitrate": 2176000,
+                                          "url": "https://video.twimg.com/synthetic/video-high.mp4"
+                                        },
+                                        {
+                                          "content_type": "video/mp4",
+                                          "bitrate": 832000,
+                                          "url": "https://video.twimg.com/synthetic/video-mid.mp4"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "views": { "count": "980", "state": "EnabledWithCount" }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "entryId": "profile-grid-0-tweet-9900000000000040003",
+                    "item": {
+                      "itemContent": {
+                        "__typename": "TimelineTweet",
+                        "itemType": "TimelineTweet",
+                        "tweetDisplayType": "Tweet",
+                        "tweet_results": {
+                          "result": {
+                            "__typename": "Tweet",
+                            "rest_id": "9900000000000040003",
+                            "core": {
+                              "user_results": {
+                                "result": {
+                                  "__typename": "User",
+                                  "rest_id": "990000000001",
+                                  "is_blue_verified": true,
+                                  "core": { "name": "Synthetic Alpha", "screen_name": "synthetic_user_alpha" },
+                                  "legacy": { "followers_count": 1200 },
+                                  "verification": { "verified": false }
+                                }
+                              }
+                            },
+                            "legacy": {
+                              "id_str": "9900000000000040003",
+                              "user_id_str": "990000000001",
+                              "conversation_id_str": "9900000000000040003",
+                              "created_at": "Mon Jan 05 12:20:00 +0000 2026",
+                              "full_text": "Synthetic post with an animated GIF.",
+                              "lang": "en",
+                              "favorite_count": 6,
+                              "retweet_count": 0,
+                              "reply_count": 0,
+                              "bookmark_count": 0,
+                              "quote_count": 0,
+                              "is_quote_status": false,
+                              "entities": { "hashtags": [], "urls": [], "user_mentions": [] },
+                              "extended_entities": {
+                                "media": [
+                                  {
+                                    "type": "animated_gif",
+                                    "media_url_https": "https://pbs.twimg.com/synthetic/gif-poster.jpg",
+                                    "ext_alt_text": "Synthetic looping shape",
+                                    "video_info": {
+                                      "variants": [
+                                        {
+                                          "content_type": "video/mp4",
+                                          "bitrate": 0,
+                                          "url": "https://video.twimg.com/synthetic/gif.mp4"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "views": { "count": "210", "state": "EnabledWithCount" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "scenario": "search-timeline",
+  "endpoint": "SearchTimeline",
+  "description": "Synthetic SearchTimeline with a people module, a non-ASCII hit and replaced cursors",
+  "provenance": "synthetic",
+  "files": {
+    "fixture": "fixture.json",
+    "expected": "expected.jsonl"
+  },
+  "tweet_count": 2,
+  "notes": "Synthetic: hand-authored, not derived from a capture. Every ID, handle, name, text and URL is invented."
+}

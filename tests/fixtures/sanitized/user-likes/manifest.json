@@ -1,0 +1,12 @@
+{
+  "scenario": "user-likes",
+  "endpoint": "UserLikes",
+  "description": "Synthetic UserLikes with tweets wrapped in TweetWithVisibilityResults",
+  "provenance": "synthetic",
+  "files": {
+    "fixture": "fixture.json",
+    "expected": "expected.jsonl"
+  },
+  "tweet_count": 2,
+  "notes": "Synthetic: hand-authored, not derived from a capture. Every ID, handle, name, text and URL is invented."
+}

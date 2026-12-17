@@ -1,0 +1,12 @@
+{
+  "scenario": "community-tweets",
+  "endpoint": "CommunityTweetsTimeline",
+  "description": "Synthetic CommunityTweetsTimeline with a pinned tweet and a tweet without a view count",
+  "provenance": "synthetic",
+  "files": {
+    "fixture": "fixture.json",
+    "expected": "expected.jsonl"
+  },
+  "tweet_count": 2,
+  "notes": "Synthetic: hand-authored, not derived from a capture. Every ID, handle, name, text and URL is invented."
+}

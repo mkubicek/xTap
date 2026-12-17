@@ -1,0 +1,12 @@
+{
+  "scenario": "likes",
+  "endpoint": "Likes",
+  "description": "Synthetic Likes with a long note tweet and a retweet of a long note tweet",
+  "provenance": "synthetic",
+  "files": {
+    "fixture": "fixture.json",
+    "expected": "expected.jsonl"
+  },
+  "tweet_count": 2,
+  "notes": "Synthetic: hand-authored, not derived from a capture. Every ID, handle, name, text and URL is invented."
+}
