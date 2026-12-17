@@ -1,0 +1,131 @@
+{
+  "data": {
+    "user": {
+      "result": {
+        "timeline": {
+          "timeline": {
+            "instructions": [
+              {
+                "type": "TimelineAddEntries",
+                "entries": [
+                  {
+                    "entryId": "tweet-9900000000000050001",
+                    "content": {
+                      "__typename": "TimelineTimelineItem",
+                      "entryType": "TimelineTimelineItem",
+                      "itemContent": {
+                        "__typename": "TimelineTweet",
+                        "itemType": "TimelineTweet",
+                        "tweetDisplayType": "Tweet",
+                        "tweet_results": {
+                          "result": {
+                            "__typename": "TweetWithVisibilityResults",
+                            "limitedActionResults": { "limited_actions": [{ "action": "Reply" }] },
+                            "tweet": {
+                              "__typename": "Tweet",
+                              "rest_id": "9900000000000050001",
+                              "core": {
+                                "user_results": {
+                                  "result": {
+                                    "__typename": "User",
+                                    "rest_id": "990000000002",
+                                    "is_blue_verified": false,
+                                    "core": { "name": "Synthetic Beta", "screen_name": "synthetic_user_beta" },
+                                    "legacy": { "followers_count": 34 },
+                                    "verification": { "verified": false }
+                                  }
+                                }
+                              },
+                              "legacy": {
+                                "id_str": "9900000000000050001",
+                                "user_id_str": "990000000002",
+                                "conversation_id_str": "9900000000000050001",
+                                "created_at": "Mon Jan 05 13:00:00 +0000 2026",
+                                "full_text": "Synthetic post with limited actions.",
+                                "lang": "en",
+                                "favorite_count": 7,
+                                "retweet_count": 1,
+                                "reply_count": 0,
+                                "bookmark_count": 0,
+                                "quote_count": 0,
+                                "is_quote_status": false,
+                                "entities": { "hashtags": [], "urls": [], "user_mentions": [] }
+                              },
+                              "views": { "count": "160", "state": "EnabledWithCount" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "entryId": "tweet-9900000000000050002",
+                    "content": {
+                      "__typename": "TimelineTimelineItem",
+                      "entryType": "TimelineTimelineItem",
+                      "itemContent": {
+                        "__typename": "TimelineTweet",
+                        "itemType": "TimelineTweet",
+                        "tweetDisplayType": "Tweet",
+                        "tweet_results": {
+                          "result": {
+                            "__typename": "TweetWithVisibilityResults",
+                            "tweetInterstitial": {
+                              "__typename": "ContextualTweetInterstitial",
+                              "text": { "rtl": false, "text": "Synthetic interstitial notice.", "entities": [] }
+                            },
+                            "tweet": {
+                              "__typename": "Tweet",
+                              "rest_id": "9900000000000050002",
+                              "core": {
+                                "user_results": {
+                                  "result": {
+                                    "__typename": "User",
+                                    "rest_id": "990000000003",
+                                    "is_blue_verified": false,
+                                    "core": { "name": "Synthetic Gamma", "screen_name": "synthetic_user_gamma" },
+                                    "legacy": { "followers_count": 0 },
+                                    "verification": { "verified": false }
+                                  }
+                                }
+                              },
+                              "legacy": {
+                                "id_str": "9900000000000050002",
+                                "user_id_str": "990000000003",
+                                "conversation_id_str": "9900000000000050002",
+                                "created_at": "Mon Jan 05 13:10:00 +0000 2026",
+                                "full_text": "Synthetic post behind an interstitial.",
+                                "lang": "en",
+                                "favorite_count": 3,
+                                "retweet_count": 0,
+                                "reply_count": 2,
+                                "bookmark_count": 0,
+                                "quote_count": 0,
+                                "is_quote_status": false,
+                                "entities": { "hashtags": [], "urls": [], "user_mentions": [] }
+                              },
+                              "views": { "count": "75", "state": "EnabledWithCount" }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "entryId": "cursor-bottom-5",
+                    "content": {
+                      "__typename": "TimelineTimelineCursor",
+                      "entryType": "TimelineTimelineCursor",
+                      "cursorType": "Bottom",
+                      "value": "SYNTHETIC_CURSOR_BOTTOM"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

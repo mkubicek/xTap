@@ -1,0 +1,12 @@
+{
+  "scenario": "home-latest-timeline",
+  "endpoint": "HomeLatestTimeline",
+  "description": "Synthetic HomeLatestTimeline with entities, a photo, and a retweet of a quote tweet",
+  "provenance": "synthetic",
+  "files": {
+    "fixture": "fixture.json",
+    "expected": "expected.jsonl"
+  },
+  "tweet_count": 3,
+  "notes": "Synthetic: hand-authored, not derived from a capture. Every ID, handle, name, text and URL is invented."
+}

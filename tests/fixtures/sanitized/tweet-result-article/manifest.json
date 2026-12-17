@@ -1,0 +1,12 @@
+{
+  "scenario": "tweet-result-article",
+  "endpoint": "TweetResultByRestId",
+  "description": "Synthetic TweetResultByRestId carrying one complete long-form article",
+  "provenance": "synthetic",
+  "files": {
+    "fixture": "fixture.json",
+    "expected": "expected.jsonl"
+  },
+  "tweet_count": 1,
+  "notes": "Synthetic: hand-authored, not derived from a capture. Every ID, handle, name, text and URL is invented."
+}
