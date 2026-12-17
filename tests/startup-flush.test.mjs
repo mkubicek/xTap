@@ -33,7 +33,8 @@ function createMockStorage(initial = {}) {
       for (const k of list) if (k in data) result[k] = data[k];
       return Promise.resolve(result);
     },
-    set(items) { Object.assign(data, items); return Promise.resolve(); },
+    writes: [],
+    set(items) { this.writes.push(Object.keys(items)); Object.assign(data, items); return Promise.resolve(); },
     remove(keys) {
       const list = Array.isArray(keys) ? keys : [keys];
       for (const k of list) delete data[k];
@@ -54,7 +55,8 @@ function until(cond, ms = 2000) {
   });
 }
 
-function bootSW({ sessionSeed = {}, localSeed = {} } = {}) {
+function bootSW({ sessionSeed = {}, localSeed = {}, extractTweets = () => [] } = {}) {
+  let message;
   const sessionStore = createMockStorage(sessionSeed);
   const localStore = createMockStorage(localSeed);
   const fetches = [];   // { url, method, body }
@@ -77,13 +79,13 @@ function bootSW({ sessionSeed = {}, localSeed = {} } = {}) {
       fetches.push({ url, method: opts.method || 'GET', body: opts.body });
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     },
-    extractTweets: () => [],
+    extractTweets,
     dedupTweet,
     chrome: {
       runtime: {
         getManifest: () => ({}), // dev mode -> seenIds/tweetBuffer in session storage
         connectNative() { throw new Error('not available'); },
-        onMessage: { addListener() {} },
+        onMessage: { addListener(fn) { message = fn; } },
         lastError: null,
       },
       storage: { session: sessionStore, local: localStore },
@@ -97,7 +99,7 @@ function bootSW({ sessionSeed = {}, localSeed = {} } = {}) {
   };
 
   vm.runInNewContext(testSource, sandbox);
-  return { fetches, alarms, sessionStore, localStore };
+  return { fetches, alarms, sessionStore, localStore, message };
 }
 
 describe('service worker startup', () => {
@@ -150,5 +152,34 @@ describe('service worker startup', () => {
       'an empty buffer must not trigger a startup POST');
     assert.equal(sw.alarms.created.length, 0,
       'no alarm needed when nothing is buffered');
+  });
+});
+
+describe('capture pause', () => {
+  it('blocks discovery and staging on cold start but drains previously accepted tweets', async () => {
+    let parses = 0;
+    const sw = bootSW({
+      sessionSeed: { tweetBuffer: [{ id: 'previous' }] },
+      localSeed: { captureEnabled: false, verboseLogging: true, httpToken: 'cached', httpPort: 17381 },
+      extractTweets: () => { parses++; return [{ id: 'private' }]; },
+    });
+    const response = { type: 'GRAPHQL_RESPONSE', endpoint: 'HomeTimeline', data: { text: 'private' } };
+    sw.message(response);
+    await until(() => sw.fetches.some(f => f.url.endsWith('/tweets')));
+    sw.message(response);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(parses, 0);
+    assert.equal(sw.sessionStore.writes.flat().some(k => k.startsWith('stg_')), false);
+    assert.equal(sw.fetches.some(f => f.url.endsWith('/dump')), false);
+    assert.equal(sw.fetches.some(f => f.body?.includes('private')), false);
+    const status = await new Promise(resolve => sw.message({ type: 'GET_STATUS' }, {}, resolve));
+    assert.equal(status.discoveredEndpoints.length, 0);
+    assert.equal(status.buffered, 0);
+    assert.equal(status.sessionCount, 0);
+
+    sw.message({ type: 'TOGGLE_CAPTURE' }, {}, () => {});
+    sw.message(response);
+    await until(() => sw.fetches.some(f => f.url.endsWith('/dump')));
+    assert.equal(parses, 1);
   });
 });
