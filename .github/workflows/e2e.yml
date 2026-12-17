@@ -8,7 +8,7 @@ on:
 
 jobs:
   chromium:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.59 cannot install on Ubuntu 26.04
     timeout-minutes: 10
 
     steps:

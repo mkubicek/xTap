@@ -774,8 +774,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (IGNORED_ENDPOINTS.has(msg.endpoint)) return;
     (async () => {
       await ready;
-      verboseLog(msg.endpoint, msg.data);
       if (!captureEnabled) return;
+      verboseLog(msg.endpoint, msg.data);
       // Stage after ready + captureEnabled so we never WAL payloads that
       // arrived while capture was off, and recovery can replay unconditionally.
       // Staging after ready also means recovery completes before any handler
