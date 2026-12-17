@@ -30,6 +30,31 @@ let logBuffer = [];
 const isDevMode = !chrome.runtime.getManifest().update_url;
 const hasSessionStorage = !!chrome.storage.session;
 const traceStorage = chrome.storage.session || chrome.storage.local;
+const PARSER_WARNING_THRESHOLD = 3;
+let health = { saved: 0, dropped: 0, lastSavedAt: null, writeError: null, misses: {} };
+
+function parserWarnings() {
+  return Object.keys(health.misses).filter(k => health.misses[k] >= PARSER_WARNING_THRESHOLD);
+}
+
+function healthChanged() {
+  updateBadge();
+  // Keep diagnostics independent of the tweet buffer and its quota failures.
+  traceStorage.set({ captureHealth: health }).catch(e =>
+    console.warn('[xTap] Cannot persist capture health:', e.message));
+}
+
+function observeParse(endpoint, diagnostics, count) {
+  if (!diagnostics.supported) return;
+  const previous = health.misses[endpoint] || 0;
+  const misses = count || !diagnostics.unexpected
+    ? 0 : Math.min(previous + 1, PARSER_WARNING_THRESHOLD);
+  if (misses === previous) return;
+  if (misses) health.misses[endpoint] = misses;
+  else delete health.misses[endpoint];
+  healthChanged();
+}
+
 let stageSeq = 0;
 let _saveChain = Promise.resolve();
 let readyResolve;
@@ -165,10 +190,12 @@ async function _saveStateImpl() {
 }
 
 async function restoreState() {
-  const [seenStored, stored] = await Promise.all([
+  const [seenStored, stored, healthStored] = await Promise.all([
     seenIdsStorage().get(['seenIds', 'tweetBuffer']),
     chrome.storage.local.get(['allTimeCount', 'captureEnabled', 'outputDir', 'imageDownload', 'debugLogging', 'verboseLogging']),
+    traceStorage.get(['captureHealth']),
   ]);
+  if (healthStored.captureHealth) health = healthStored.captureHealth;
   if (seenStored.seenIds) seenIds = new Set(seenStored.seenIds.filter(Boolean));
   if (Array.isArray(seenStored.tweetBuffer)) buffer = seenStored.tweetBuffer;
   if (typeof stored.allTimeCount === 'number') allTimeCount = stored.allTimeCount;
@@ -479,6 +506,7 @@ async function reprobeTransport() {
 // daemon's 10 MB body limit and wedge in a 413-retry loop.
 const MAX_TWEETS_PER_POST = 200;
 let flushInFlight = false;
+let postingCount = 0;
 
 function tweetForHost(tweet) {
   if (!tweet || !tweet[IMAGE_BACKFILL_FLAG]) return tweet;
@@ -490,12 +518,7 @@ function isBufferedImageBackfill(tweet) {
   return !!(tweet && tweet[IMAGE_BACKFILL_FLAG]);
 }
 
-// Remove the delivered/dropped tweets by object identity, never by position.
-// An overflow eviction in enqueueTweets can splice the buffer front while
-// flush() awaits the POST, so buffer[0..batch.length) may no longer be the
-// tweets we sent — a positional splice would then discard never-sent tweets
-// (their ids are already in seenIds, so the loss is permanent). Reassigning
-// `buffer` is safe: no other code runs between the await and here.
+// Only remove the objects included in this POST. New arrivals stay queued.
 function removeDelivered(batch) {
   const delivered = new Set(batch);
   buffer = buffer.filter(t => !delivered.has(t));
@@ -523,7 +546,9 @@ async function flush() {
         if (outputDir) message.outputDir = outputDir;
         if (imageDownload) message.imageDownload = true;
 
+        postingCount = batch.length;
         const resp = await sendToHost(message);
+        postingCount = 0;
         if (!resp || !resp.ok) {
           // 413: the batch is too large in bytes (count cap doesn't bound
           // huge article tweets). Retrying it unchanged would wedge the
@@ -538,6 +563,9 @@ async function flush() {
             }
             const oversized = batch[0];
             removeDelivered([oversized]);
+            if (!isBufferedImageBackfill(oversized)) health.dropped++;
+            health.writeError = null;
+            healthChanged();
             console.error(`[xTap] Dropping tweet ${oversized.id}: exceeds daemon body limit`);
             emitTraceEvent({ timestamp: Date.now(), endpoint: 'flush', tweetId: oversized.id, status: 'DROPPED_OVERSIZED', reason: 'single tweet exceeds daemon body limit' });
             postCap = MAX_TWEETS_PER_POST; // only the fat batch pays the split cost
@@ -546,10 +574,19 @@ async function flush() {
             continue;
           }
           // Anything else: batch stays buffered for the next flush.
+          health.writeError = resp?.error || 'No response from daemon';
+          healthChanged();
           console.error('[xTap] Host rejected tweets:', resp?.error || 'no response');
           break;
         }
         removeDelivered(batch);
+        health.writeError = null;
+        // Only the daemon knows which IDs were already on disk.
+        if (Number.isInteger(resp.count) && resp.count > 0) {
+          health.saved += resp.count;
+          health.lastSavedAt = Date.now();
+        }
+        healthChanged();
         if (splitRemaining > 0) {
           splitRemaining -= batch.length;
           if (splitRemaining <= 0) {
@@ -560,7 +597,12 @@ async function flush() {
         await saveState();
       }
     } finally {
+      postingCount = 0;
       flushInFlight = false;
+      if (buffer.length > MAX_BUFFER_SIZE) {
+        trimBuffer('flush');
+        await saveState();
+      }
     }
   }
 
@@ -591,7 +633,6 @@ function enqueueTweets(tweets, endpoint = 'unknown') {
   let queuedCount = 0;
   let backfillCount = 0;
   let skippedCount = 0;
-  let droppedBackfillCount = 0;
   for (const tweet of tweets) {
     // Always cache for video lookup (even dupes — updates with latest data)
     if (tweet.id) {
@@ -604,13 +645,14 @@ function enqueueTweets(tweets, endpoint = 'unknown') {
     }
 
     const wasSeen = !!(tweet.id && seenIds.has(tweet.id));
+    const isArticleUpgrade = tweet.is_article && !seenIds.has(`article:${tweet.id}`);
     if (!dedupTweet(tweet, seenIds, { imageBackfill: imageDownload, imageCheckedIds })) {
       skippedCount++;
       emitTraceEvent({ timestamp: Date.now(), endpoint, tweetId: tweet.id, status: 'DEDUPLICATED', reason: 'seenIds' });
       continue;
     }
 
-    const isImageBackfill = wasSeen && !tweet.is_article;
+    const isImageBackfill = wasSeen && !isArticleUpgrade;
     if (isImageBackfill) {
       backfillCount++;
       tweet[IMAGE_BACKFILL_FLAG] = true;
@@ -643,36 +685,55 @@ function enqueueTweets(tweets, endpoint = 'unknown') {
   updateBadge();
   if (queuedCount > 0) ensureFlushAlarm();
 
-  if (buffer.length > MAX_BUFFER_SIZE) {
-    let droppedOldestCount = 0;
-    while (buffer.length > MAX_BUFFER_SIZE) {
-      const backfillIndex = buffer.findIndex(isBufferedImageBackfill);
-      if (backfillIndex !== -1) {
-        const [dropped] = buffer.splice(backfillIndex, 1);
-        if (dropped?.id) imageCheckedIds.delete(dropped.id);
-        droppedBackfillCount++;
-      } else {
-        buffer.shift();
-        droppedOldestCount++;
-      }
-    }
-    const droppedTotal = droppedOldestCount + droppedBackfillCount;
-    console.warn(`[xTap] Buffer overflow: dropped ${droppedTotal} tweets (${droppedBackfillCount} image backfill, ${droppedOldestCount} oldest; cap: ${MAX_BUFFER_SIZE})`);
-    emitTraceEvent({ timestamp: Date.now(), endpoint, tweetId: null, status: 'BUFFER_OVERFLOW', reason: `dropped ${droppedTotal}` });
-  }
+  const droppedBackfillCount = trimBuffer(endpoint);
 
   if (skippedCount > 0 || backfillCount > 0 || droppedBackfillCount > 0) {
     console.log(`[xTap] Dedup: ${newCount} new, ${backfillCount} image backfill, ${skippedCount} duplicates skipped, ${droppedBackfillCount} backfill dropped (seenIds: ${seenIds.size})`);
   }
 }
 
+function trimBuffer(endpoint) {
+  // Allow the outstanding POST to settle before counting its rows as lost.
+  // On failure flush() trims again with no allowance.
+  const cap = MAX_BUFFER_SIZE + postingCount;
+  let droppedBackfillCount = 0;
+  if (buffer.length > cap) {
+    let droppedOldestCount = 0;
+    while (buffer.length > cap) {
+      const backfillIndex = buffer.findIndex((t, i) => i >= postingCount && isBufferedImageBackfill(t));
+      if (backfillIndex !== -1) {
+        const [dropped] = buffer.splice(backfillIndex, 1);
+        if (dropped?.id) imageCheckedIds.delete(dropped.id);
+        droppedBackfillCount++;
+      } else {
+        const [lost] = buffer.splice(postingCount, 1);
+        // A later encounter can repair this gap.
+        if (lost.id) {
+          seenIds.delete(lost.is_article ? `article:${lost.id}` : lost.id);
+          imageCheckedIds.delete(lost.id);
+        }
+        droppedOldestCount++;
+      }
+    }
+    if (droppedOldestCount) {
+      health.dropped += droppedOldestCount;
+      healthChanged();
+    }
+    const droppedTotal = droppedOldestCount + droppedBackfillCount;
+    console.warn(`[xTap] Buffer overflow: dropped ${droppedTotal} tweets (${droppedBackfillCount} image backfill, ${droppedOldestCount} oldest; cap: ${MAX_BUFFER_SIZE})`);
+    emitTraceEvent({ timestamp: Date.now(), endpoint, tweetId: null, status: 'BUFFER_OVERFLOW', reason: `dropped ${droppedTotal}` });
+  }
+  return droppedBackfillCount;
+}
+
 // --- Badge ---
 
 function updateBadge() {
   if (transport === 'none') return; // don't overwrite error badge
-  const text = sessionCount > 0 ? String(sessionCount) : '';
+  const warning = health.writeError || health.dropped || parserWarnings().length;
+  const text = warning ? '!' : sessionCount > 0 ? String(sessionCount) : '';
   chrome.action.setBadgeText({ text });
-  chrome.action.setBadgeBackgroundColor({ color: '#1D9BF0' });
+  chrome.action.setBadgeBackgroundColor({ color: warning ? '#D97706' : '#1D9BF0' });
 }
 
 function updateTransportBadge() {
@@ -781,8 +842,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       // Staging after ready also means recovery completes before any handler
       // can stage — no concurrent-mutation race.
       const stageKey = await stagePayload(msg.endpoint, msg.data);
+      const diagnostics = {};
       try {
-        const tweets = extractTweets(msg.endpoint, msg.data);
+        const tweets = extractTweets(msg.endpoint, msg.data, diagnostics);
+        observeParse(msg.endpoint, diagnostics, tweets.length);
         for (const t of tweets) t.source_endpoint = msg.endpoint;
         if (tweets.length > 0) {
           const missingAuthor = tweets.filter(t => !t.author?.username).length;
@@ -802,6 +865,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         // the persist-then-clear sequence above.
         if (buffer.length >= BATCH_SIZE) flush();
       } catch (e) {
+        observeParse(msg.endpoint, { ...diagnostics, unexpected: true }, 0);
         console.error(`[xTap] Parse error for ${msg.endpoint}:`, e, '| data keys:', Object.keys(msg.data || {}).join(', '));
         emitTraceEvent({ timestamp: Date.now(), endpoint: msg.endpoint, tweetId: null, status: 'PARSER_ERROR', reason: e.message });
         await clearStagedPayload(stageKey);
@@ -819,6 +883,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         allTimeCount,
         connected: transport !== 'none',
         buffered: buffer.length,
+        pending: buffer.filter(t => !isBufferedImageBackfill(t)).length,
+        saved: health.saved,
+        dropped: health.dropped,
+        lastSavedAt: health.lastSavedAt,
+        writeError: health.writeError,
+        parserWarnings: parserWarnings(),
         outputDir,
         imageDownload,
         debugLogging,

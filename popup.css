@@ -46,13 +46,20 @@ h1 {
   border-radius: 6px;
   margin-bottom: 14px;
   margin-top: -8px;
+  overflow-wrap: anywhere;
   line-height: 1.4;
+}
+
+.last-save {
+  margin-bottom: 12px;
+  color: #a8b7c4;
+  font-size: 12px;
 }
 
 .stats {
   display: flex;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .stat {
@@ -63,7 +70,7 @@ h1 {
 }
 
 .stat-value {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
   color: #1d9bf0;
 }
@@ -115,6 +122,7 @@ button.paused {
   font-size: 11px;
   color: #8b98a5;
   margin-bottom: 8px;
+  overflow-wrap: anywhere;
   line-height: 1.4;
 }
 

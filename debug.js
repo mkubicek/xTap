@@ -25,9 +25,12 @@ function refreshHealth() {
     hSession.textContent = resp.sessionCount.toLocaleString();
     hAlltime.textContent = resp.allTimeCount.toLocaleString();
     hBuffer.textContent = resp.buffered;
-    if (resp.transportError) {
+    const errors = [resp.transportError, resp.writeError,
+      ...resp.parserWarnings.map(endpoint => 'Check parser for ' + endpoint),
+      resp.dropped ? resp.dropped + ' dropped this session' : null].filter(Boolean);
+    if (errors.length) {
       hErrorRow.style.display = '';
-      hError.textContent = resp.transportError;
+      hError.textContent = errors.join(' · ');
     } else {
       hErrorRow.style.display = 'none';
     }

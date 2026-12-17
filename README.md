@@ -36,7 +36,7 @@ xTap is a browser extension (Chrome + Firefox) that silently intercepts the Grap
 - **Video download** — download videos from tweets using yt-dlp (or direct MP4 fallback) via the extension popup. Requires the HTTP daemon. **Note:** unlike passive capture, video downloads make additional network requests to X and are not stealth.
 - **Image download** — opt-in toggle in the popup ("Download images automatically") fetches photos from `pbs.twimg.com` to `<output_dir>/media/<tweet_id>/<filename>` as you browse. If enabled after browsing, already-seen photo tweets are rechecked for media download without bumping the captured-tweet counter. Daemon-side; rate-limited; logs to `media-manifest.jsonl`. **Note:** also not stealth — adds requests to the Twitter CDN.
 - **Pause / resume** — pause to ignore new responses, including Discovery mode dumps. Previously queued tweets still flush to disk
-- **Live counter** — badge on the extension icon shows tweets captured this session
+- **Capture health** — the popup shows confirmed writes, pending tweets, drops and the last confirmed save. The badge warns about write failures and repeated parser problems.
 - **Multi-tab aware** — multiple X tabs feed into the same service worker with shared deduplication
 - **Debug logging** — optional toggle to write timestamped service worker logs to a date-rotated file
 - **Debug dashboard** — internal extension page with live capture events, transport health, and a parser sandbox for testing GraphQL response parsing
@@ -213,6 +213,14 @@ After updating the extension files:
 **From versions before v0.19.0:** The native messaging host (`xtap_host.py`) no longer handles tweet writing — all data now flows through the HTTP daemon exclusively. Re-running `install.sh` is required to update the daemon's service configuration (adds `XTAP_LOG_LEVEL` support). The extension will show a red "!" badge if the daemon is not running, instead of silently falling back to native messaging.
 
 **From versions before v0.13.0 on macOS:** Re-running `install.sh` is **required** for video download support — the daemon needs an updated launchd configuration to find yt-dlp on your PATH.
+
+### Capture health
+
+The popup shows **Saved** (new JSONL rows confirmed by the daemon), **Pending** (queued tweets, including writes awaiting confirmation), and **Dropped** (queue overflow or an individually oversized tweet). Saved and Dropped cover the browser session, across service worker restarts. A lost acknowledgement can make Saved lower than the number on disk. Duplicate-only and image-only retries do not advance the last save time. The badge number and dashboard capture counters still measure tweets accepted by the worker.
+
+An amber **!** warns about failed writes, dropped tweets or a possible parser change. Failed writes stay queued for retry. Drops remain visible for the session. Three consecutive unexpected responses with no extracted tweets from the same supported endpoint trigger a parser warning. A recognized response clears it. Ordinary empty timelines, article stubs and unavailable tweets are expected. A red **!** means the daemon is disconnected.
+
+The daemon updates `stats.json` in the output directory after writing new rows. It records counts by local date and endpoint under `days` and a UTC `last_write` timestamp. Counts begin when this version starts writing. This file is best effort. An unrelated file with the same name is left alone. The daily JSONL files remain the archive.
 
 ### Troubleshooting
 

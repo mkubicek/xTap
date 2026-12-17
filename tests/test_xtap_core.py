@@ -1644,3 +1644,25 @@ class TestVideoDownloadValidation:
             # state for subsequent tests.
             with xtap_core._downloads_lock:
                 xtap_core._downloads.pop(download_id, None)
+
+
+def test_stats_count_only_new_rows_per_endpoint(tmp_path):
+    seen = set()
+    tweet = {'id': '1', 'source_endpoint': 'HomeTimeline'}
+    xtap_core.write_tweets([tweet, tweet], tmp_path, seen)
+    xtap_core.write_tweets([tweet, {'id': '2', 'source_endpoint': 'Bookmarks'}], tmp_path, seen)
+    path = tmp_path / 'stats.json'
+    stats = json.loads(path.read_text())
+    assert list(stats['days'].values()) == [{'HomeTimeline': 1, 'Bookmarks': 1}]
+    assert stats['last_write']
+    xtap_core.write_tweets([tweet], tmp_path, seen)
+    assert json.loads(path.read_text()) == stats
+    xtap_core._update_stats(tmp_path, '2001-01-01', {'Bookmarks': 3})
+    assert len(json.loads(path.read_text())['days']) == 2
+
+
+def test_unrelated_stats_file_never_blocks_or_gets_replaced(tmp_path):
+    path = tmp_path / 'stats.json'
+    path.write_text('{"other":true}')
+    assert xtap_core.write_tweets([{'id': '1'}], tmp_path, set()) == (1, 0)
+    assert path.read_text() == '{"other":true}'

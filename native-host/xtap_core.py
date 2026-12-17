@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -121,7 +122,9 @@ def write_tweets(tweets, out_dir, seen_ids):
     flush before a failure can yield duplicate lines on retry; duplicates are
     recoverable, dropped tweets are not.
     """
-    out_file = os.path.join(out_dir, f'tweets-{date.today().isoformat()}.jsonl')
+    day = date.today().isoformat()
+    out_file = os.path.join(out_dir, f'tweets-{day}.jsonl')
+    by_endpoint = {}
     count = 0
     dupes = 0
     written_ids = set()
@@ -139,8 +142,43 @@ def write_tweets(tweets, out_dir, seen_ids):
             if article_key:
                 written_ids.add(article_key)
             count += 1
+            endpoint = tweet.get('source_endpoint')
+            if not isinstance(endpoint, str) or not re.fullmatch(r'[A-Za-z0-9_]{1,100}', endpoint):
+                endpoint = 'unknown'
+            by_endpoint[endpoint] = by_endpoint.get(endpoint, 0) + 1
     seen_ids |= written_ids
+    if by_endpoint:
+        # Never turn a successful JSONL append into a retry over diagnostics.
+        try:
+            _update_stats(out_dir, day, by_endpoint)
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError) as exc:
+            print(f'[xtap] WARNING: cannot update stats.json: {exc}', file=sys.stderr)
     return count, dupes
+
+
+def _update_stats(out_dir, day, increments):
+    """Called under the daemon write lock. Leave unrelated stats files alone."""
+    path = os.path.join(out_dir, 'stats.json')
+    if os.path.islink(path):
+        raise ValueError('stats.json is a symlink')
+    try:
+        with open(path, encoding='utf-8') as f:
+            stats = json.load(f)
+    except FileNotFoundError:
+        stats = {'xtap_version': 1, 'days': {}}
+    if stats.get('xtap_version') != 1 or not isinstance(stats.get('days'), dict):
+        raise ValueError('unrecognized stats.json format')
+    daily = stats['days'].setdefault(day, {})
+    for endpoint, count in increments.items():
+        daily[endpoint] = daily.get(endpoint, 0) + count
+    stats['last_write'] = datetime.now(timezone.utc).isoformat()
+    tmp = tempfile.NamedTemporaryFile(mode='w', dir=out_dir, encoding='utf-8', delete=False)
+    try:
+        with tmp:
+            json.dump(stats, tmp, sort_keys=True)
+        os.replace(tmp.name, path)
+    finally:
+        _safe_unlink(tmp.name)
 
 
 def write_log(lines, out_dir):
