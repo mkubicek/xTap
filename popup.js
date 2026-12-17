@@ -1,7 +1,9 @@
 const statusEl = document.getElementById('status');
 const transportErrorEl = document.getElementById('transport-error');
-const sessionEl = document.getElementById('session-count');
-const alltimeEl = document.getElementById('alltime-count');
+const savedEl = document.getElementById('saved-count');
+const pendingEl = document.getElementById('pending-count');
+const droppedEl = document.getElementById('dropped-count');
+const lastSaveEl = document.getElementById('last-save');
 const toggleBtn = document.getElementById('toggle');
 const outputDirInput = document.getElementById('output-dir');
 const saveDirBtn = document.getElementById('save-dir');
@@ -12,21 +14,27 @@ const ytdlpHint = document.getElementById('ytdlp-hint');
 const downloadBtn = document.getElementById('download-btn');
 
 function render(state) {
-  sessionEl.textContent = state.sessionCount.toLocaleString();
-  alltimeEl.textContent = state.allTimeCount.toLocaleString();
+  savedEl.textContent = state.saved.toLocaleString();
+  pendingEl.textContent = state.pending.toLocaleString();
+  droppedEl.textContent = state.dropped.toLocaleString();
+  lastSaveEl.textContent = state.lastSavedAt
+    ? 'Last saved ' + new Date(state.lastSavedAt).toLocaleString()
+    : 'No writes confirmed this session';
 
-  if (state.connected) {
-    statusEl.textContent = 'Saving to disk';
-    statusEl.className = 'status connected';
-    transportErrorEl.style.display = 'none';
-  } else {
-    statusEl.textContent = 'Not connected';
-    statusEl.className = 'status disconnected';
-    if (state.transportError) {
-      transportErrorEl.textContent = state.transportError;
-      transportErrorEl.style.display = '';
-    }
+  const warnings = [];
+  if (!state.connected) warnings.push(state.transportError);
+  else if (state.writeError) warnings.push('Write failed. Retrying. ' + state.writeError);
+  if (state.parserWarnings.length) {
+    warnings.push('Parser may be outdated for ' + state.parserWarnings.join(', '));
   }
+  if (state.dropped) warnings.push('Some tweets were dropped this session.');
+  transportErrorEl.textContent = warnings.join(' ');
+  transportErrorEl.style.display = warnings.length ? '' : 'none';
+  statusEl.className = warnings.length ? 'status disconnected' : 'status connected';
+  statusEl.textContent = !state.captureEnabled ? 'Capture paused'
+    : !state.connected ? 'Not connected'
+    : warnings.length ? 'Capture needs attention'
+    : state.pending ? 'Waiting for disk confirmation' : 'Capture enabled';
 
   if (state.captureEnabled) {
     toggleBtn.textContent = 'Pause';

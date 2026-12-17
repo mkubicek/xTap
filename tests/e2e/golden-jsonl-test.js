@@ -21,6 +21,7 @@
  *   - openssl on PATH (for cert generation)
  */
 
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { fork, execSync } from 'node:child_process';
 import {
@@ -291,7 +292,19 @@ async function run() {
       await chrome.storage.local.set({ httpToken: token, httpPort: port });
     }, { token, port: E2E_DAEMON_PORT });
     log(`Injected HTTP token into extension storage (port ${E2E_DAEMON_PORT})`);
-    await extPage.close();
+    // Simulate a changed response shape locally. The first valid HomeTimeline
+    // replay must clear the warning, even when other endpoints arrive first.
+    await extPage.evaluate(async () => {
+      for (let i = 0; i < 3; i++) {
+        await chrome.runtime.sendMessage({
+          type: 'GRAPHQL_RESPONSE', endpoint: 'HomeTimeline', data: { data: { moved: {} } },
+        });
+      }
+    });
+    await extPage.waitForFunction(() =>
+      document.getElementById('transport-error').textContent.includes('HomeTimeline'),
+      null, { timeout: 10000 });
+    log('PASS parser warning in popup');
 
     // 7. Run each scenario: start Fake X, navigate, poll, compare
     let cumulativeTweets = 0;
@@ -318,10 +331,19 @@ async function run() {
       }
       log('Extension captured GraphQL response');
 
-      // Poll for JSONL output (flush timer is ~30-45 s)
+      // Exercise the real alarm listener without spending 30–45s per pack.
+      // Wait for capture before scheduling it so a fast alarm cannot race staging.
       const expectedCount = cumulativeTweets + scenario.manifest.tweet_count;
       log(`Waiting for ${expectedCount} cumulative tweets in JSONL output (up to 60 s)...`);
 
+      await extPage.bringToFront();
+      if (scenario.manifest.tweet_count) {
+        await extPage.waitForFunction(async total => {
+          const state = await chrome.runtime.sendMessage({ type: 'GET_STATUS' });
+          return state.saved + state.pending >= total;
+        }, expectedCount, { timeout: 10000 });
+        await extPage.evaluate(() => chrome.alarms.create('xtap-flush', { when: Date.now() + 200 }));
+      }
       const actual = await pollForJsonl(outputDir, expectedCount, 60_000);
       if (!actual) {
         const contents = existsSync(outputDir) ? readdirSync(outputDir) : [];
@@ -351,6 +373,22 @@ async function run() {
       fakeX = null;
     }
 
+    await extPage.waitForFunction(async total => {
+      const state = await chrome.runtime.sendMessage({ type: 'GET_STATUS' });
+      return state.saved === total && state.pending === 0 && state.dropped === 0 &&
+        state.lastSavedAt && state.parserWarnings.length === 0 &&
+        document.getElementById('saved-count').textContent === total.toLocaleString();
+    }, cumulativeTweets, { timeout: 10000 });
+    const stats = JSON.parse(readFileSync(join(outputDir, 'stats.json'), 'utf8'));
+    const totals = new Map();
+    for (const { manifest } of scenarios) {
+      totals.set(manifest.endpoint, (totals.get(manifest.endpoint) || 0) + manifest.tweet_count);
+    }
+    for (const [endpoint, expected] of totals) {
+      const saved = Object.values(stats.days).reduce((n, day) => n + (day[endpoint] || 0), 0);
+      assert.equal(saved, expected, endpoint);
+    }
+    log('PASS confirmed writes, parser recovery and stats.json');
     passed = true;
 
   } finally {

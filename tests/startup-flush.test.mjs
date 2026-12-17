@@ -14,6 +14,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { extractTweets } from '../lib/tweet-parser.js';
 import { dedupTweet } from '../lib/dedup.js';
 
 const bgSource = readFileSync(new URL('../background.js', import.meta.url), 'utf8');
@@ -181,5 +182,37 @@ describe('capture pause', () => {
     sw.message(response);
     await until(() => sw.fetches.some(f => f.url.endsWith('/dump')));
     assert.equal(parses, 1);
+  });
+});
+
+describe('parser health', () => {
+  it('warns per supported endpoint across wakes and recovers on recognized responses', async () => {
+    const localSeed = { httpToken: 'cached', httpPort: 17381 };
+    let sw = bootSW({ extractTweets, localSeed });
+    const status = () => new Promise(resolve => sw.message({ type: 'GET_STATUS' }, {}, resolve));
+    const send = async (endpoint, data) => {
+      sw.message({ type: 'GRAPHQL_RESPONSE', endpoint, data });
+      await new Promise(resolve => setImmediate(resolve));
+    };
+    const changed = { data: { moved: {} } };
+    for (let i = 0; i < 4; i++) {
+      await send('UnknownQuery', changed);
+      await send('HomeTimeline', { data: { home: { home_timeline_urt: { instructions: [] } } } });
+      await send('TweetResultByRestId', { data: { tweetResult: { result: { __typename: 'TweetTombstone' } } } });
+      await send('TweetResultByRestId', { data: { tweetResult: { result: {
+        __typename: 'Tweet', legacy: {}, article: { article_results: { result: { title: 'stub' } } },
+      } } } });
+    }
+    await send('HomeTimeline', changed);
+    await send('HomeTimeline', changed);
+    await send('Bookmarks', changed);
+    assert.equal((await status()).parserWarnings.length, 0);
+    const sessionSeed = await sw.sessionStore.get(null);
+    sw = bootSW({ extractTweets, localSeed, sessionSeed });
+    await send('HomeTimeline', changed);
+    assert.deepEqual([...(await status()).parserWarnings], ['HomeTimeline']);
+    const valid = JSON.parse(readFileSync(new URL('./fixtures/sanitized/timeline-basic/fixture.json', import.meta.url)));
+    await send('HomeTimeline', valid);
+    assert.equal((await status()).parserWarnings.length, 0);
   });
 });

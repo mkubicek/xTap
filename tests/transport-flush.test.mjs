@@ -423,6 +423,8 @@ describe('flush in-flight durability', () => {
     const dropped = env.traceEvents.filter(e => e.status === 'DROPPED_OVERSIZED');
     assert.equal(dropped.length, 1, 'oversized tweet must be dropped with a trace event');
     assert.equal(dropped[0].tweetId, 'huge');
+    env.readyResolve();
+    assert.equal((await env.sendMessage({ type: 'GET_STATUS' })).dropped, 1);
   });
 
   it('keeps buffer order when the send fails mid-scroll', async () => {
@@ -467,13 +469,14 @@ describe('flush in-flight durability', () => {
       posted.push(JSON.parse(opts.body).tweets.map(t => t.id));
       return Promise.resolve(okResponse());
     };
-    // 50 fresh tweets arrive mid-POST → overflow eviction shifts 50 (t0..t49)
-    // off the buffer front, sliding it out from under the in-flight batch.
+    // The outstanding POST may drain enough space for the 50 arrivals.
     env.enqueueTweets(Array.from({ length: 50 }, (_, i) => ({ id: `n${i}`, text: 'x' })), 'test');
 
     resolveFirst(okResponse());
     await flushP;
 
+    env.readyResolve();
+    assert.equal((await env.sendMessage({ type: 'GET_STATUS' })).dropped, 0);
     const sent = new Set(posted.flat());
     // t200..t249 were never in the acked batch and were never evicted. A
     // positional splice(0, batch.length) after the ack would delete them (the
@@ -607,5 +610,52 @@ describe('flush alarm', () => {
 
     assert.ok(env.alarms.cleared.includes('xtap-flush'),
       'a drained buffer must clear the alarm so the SW stops being woken');
+  });
+});
+
+describe('capture health', () => {
+  it('keeps the batch pending on write failure and counts only confirmed new rows', async () => {
+    const env = setup();
+    env.readyResolve();
+    env.transport = 'http';
+    env.httpToken = 't';
+    env.httpPort = 17381;
+    const status = () => env.sendMessage({ type: 'GET_STATUS' });
+    env.enqueueTweets([{ id: 'a' }, { id: 'b' }]);
+    env.fetchHolder.impl = async () => okResponse({ ok: false, error: 'Disk full' }, 500);
+    await env.flush();
+    const failed = await status();
+    assert.equal(failed.connected, true);
+    assert.equal(failed.writeError, 'Disk full');
+    assert.equal(failed.pending, 2);
+    assert.equal(failed.saved, 0);
+    assert.equal(failed.lastSavedAt, null);
+
+    env.fetchHolder.impl = async () => okResponse({ ok: true, count: 1, dupes: 1 });
+    await env.flush();
+    const saved = await status();
+    assert.equal(saved.writeError, null);
+    assert.equal(saved.saved, 1);
+    assert.ok(saved.lastSavedAt);
+    assert.equal(saved.pending, 0);
+
+    env.imageDownload = true;
+    env.enqueueTweets([photoTweet('a')]);
+    assert.equal((await status()).pending, 0);
+    env.fetchHolder.impl = async () => okResponse({ ok: true, count: 0, dupes: 1 });
+    await env.flush();
+    assert.equal((await status()).saved, 1);
+    assert.equal((await status()).lastSavedAt, saved.lastSavedAt);
+  });
+
+  it('counts overflow and allows recapture after a dropped tweet', async () => {
+    const env = setup();
+    env.readyResolve();
+    env.enqueueTweets(Array.from({ length: 2001 }, (_, i) => ({ id: String(i) })));
+    assert.equal((await env.sendMessage({ type: 'GET_STATUS' })).dropped, 1);
+    assert.equal(env.seenIds.has('0'), false);
+    env.buffer = [];
+    env.enqueueTweets([{ id: '0' }]);
+    assert.equal(env.buffer.length, 1);
   });
 });
